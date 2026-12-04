@@ -1,0 +1,54 @@
+﻿# Environment variables and secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+venv/
+.venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Django
+staticfiles/
+media/
+*.sqlite3
+*.log
+
+# Node.js / Next.js
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.turbo/
+
+# Build and cache
+.cache/
+.parcel-cache/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
+
+# TypeScript build cache
+*.tsbuildinfo
