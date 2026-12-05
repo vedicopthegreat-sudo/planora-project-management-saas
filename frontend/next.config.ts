@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
 
-  // Prevent Next.js from stripping trailing slashes from Django API URLs.
+  // Keep trailing slashes on Django API requests.
   skipTrailingSlashRedirect: true,
 
   async rewrites() {
@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
       {
         source: "/api/:path*",
         destination:
-          "https://planora-backend-ge00.onrender.com/api/:path*",
+          "https://planora-backend-ge00.onrender.com/api/:path*/",
       },
     ];
   },
