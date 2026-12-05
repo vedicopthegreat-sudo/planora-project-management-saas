@@ -7,19 +7,20 @@ async function getCsrfToken(): Promise<string> {
   const response = await fetch(`${API_URL}/api/auth/csrf/`, {
     method: "GET",
     credentials: "include",
+    cache: "no-store",
   });
 
   if (!response.ok) {
     throw new Error("Unable to initialize security.");
   }
 
-  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+  const data: { csrfToken?: string } = await response.json();
 
-  if (!match) {
-    throw new Error("CSRF token not found. Please refresh the page.");
+  if (!data.csrfToken) {
+    throw new Error("CSRF token not received. Please refresh the page.");
   }
 
-  return decodeURIComponent(match[1]);
+  return data.csrfToken;
 }
 
 async function refreshAccessToken(): Promise<boolean> {
