@@ -51,16 +51,22 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# Render terminates HTTPS at its proxy.
+# This lets Django recognize the original HTTPS request.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = (
+        "HTTP_X_FORWARDED_PROTO",
+        "https",
+    )
+
 
 # ============================================================
 # APPLICATIONS
 # ============================================================
 
 INSTALLED_APPS = [
-    # ASGI server
     "daphne",
 
-    # Django applications
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -68,13 +74,11 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
 
-    # Third-party applications
     "channels",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
 
-    # Planora applications
     "accounts",
     "projects",
 ]
@@ -118,6 +122,7 @@ REDIS_URL = os.getenv(
     "REDIS_URL",
     "redis://127.0.0.1:6379/0",
 )
+
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
@@ -152,7 +157,6 @@ CELERY_TIMEZONE = "UTC"
 CELERY_ENABLE_UTC = True
 
 CELERY_TASK_TRACK_STARTED = True
-
 
 
 # ============================================================
@@ -369,7 +373,9 @@ CSRF_COOKIE_NAME = "csrftoken"
 
 CSRF_COOKIE_HTTPONLY = False
 
-CSRF_COOKIE_SAMESITE = "Lax"
+# Cross-site cookie settings for production.
+# Local development retains Lax.
+CSRF_COOKIE_SAMESITE = "Lax" if DEBUG else "None"
 
 CSRF_COOKIE_SECURE = not DEBUG
 
@@ -386,4 +392,4 @@ JWT_AUTH_COOKIE_HTTPONLY = True
 
 JWT_AUTH_COOKIE_SECURE = not DEBUG
 
-JWT_AUTH_COOKIE_SAMESITE = "Lax"
+JWT_AUTH_COOKIE_SAMESITE = "Lax" if DEBUG else "None"
