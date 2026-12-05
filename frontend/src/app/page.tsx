@@ -3,96 +3,41 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
-async function getCsrfToken(): Promise<string> {
-  const response = await fetch(`${API_URL}/api/auth/csrf/`, {
-    method: "GET",
-    credentials: "include",
-  });
-
-  if (!response.ok) {
-    throw new Error("Unable to initialize secure registration.");
-  }
-
-  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-
-  if (!match) {
-    throw new Error("CSRF token not found. Please refresh the page.");
-  }
-
-  return decodeURIComponent(match[1]);
-}
-
-async function checkExistingSession(): Promise<boolean> {
-  const profileResponse = await fetch(`${API_URL}/api/auth/profile/`, {
-    method: "GET",
-    credentials: "include",
-  });
-
-  if (profileResponse.ok) {
-    return true;
-  }
-
-  if (profileResponse.status !== 401) {
-    return false;
-  }
-
-  // Access token may have expired. Try refreshing it.
-  try {
-    const csrfToken = await getCsrfToken();
-
-    const refreshResponse = await fetch(
-      `${API_URL}/api/auth/token/refresh/`,
-      {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "X-CSRFToken": csrfToken,
-        },
-      }
-    );
-
-    if (!refreshResponse.ok) {
-      return false;
-    }
-
-    // Verify that the refreshed access token works.
-    const retryResponse = await fetch(
-      `${API_URL}/api/auth/profile/`,
-      {
-        method: "GET",
-        credentials: "include",
-      }
-    );
-
-    return retryResponse.ok;
-  } catch {
-    return false;
-  }
-}
+import { apiFetch } from "@/lib/api";
 
 export default function Home() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [checkingSession, setCheckingSession] = useState(true);
 
+  // Check whether the user already has an authenticated session.
   useEffect(() => {
     let active = true;
 
     async function verifySession() {
-      const authenticated = await checkExistingSession();
+      try {
+        const response = await apiFetch("/api/auth/profile/", {
+          method: "GET",
+        });
 
-      if (!active) return;
+        if (!active) return;
 
-      if (authenticated) {
-        window.location.replace("/dashboard");
-      } else {
+        if (response.ok) {
+          window.location.replace("/dashboard");
+          return;
+        }
+
         setCheckingSession(false);
+      } catch (err) {
+        console.error("Session verification failed:", err);
+
+        if (active) {
+          setCheckingSession(false);
+        }
       }
     }
 
@@ -103,25 +48,23 @@ export default function Home() {
     };
   }, []);
 
-  async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
+  async function handleRegister(
+    e: React.FormEvent<HTMLFormElement>
+  ) {
     e.preventDefault();
 
     setLoading(true);
     setError("");
 
     try {
-      const csrfToken = await getCsrfToken();
-
-      const response = await fetch(`${API_URL}/api/auth/register/`, {
+      const response = await apiFetch("/api/auth/register/", {
         method: "POST",
-        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken,
         },
         body: JSON.stringify({
-          username,
-          email,
+          username: username.trim(),
+          email: email.trim(),
           password,
         }),
       });
@@ -135,22 +78,31 @@ export default function Home() {
                 .map(([field, value]) => {
                   const details = Array.isArray(value)
                     ? value.join(", ")
-                    : String(value);
+                    : typeof value === "object" && value !== null
+                      ? JSON.stringify(value)
+                      : String(value);
 
                   return `${field}: ${details}`;
                 })
                 .join(" | ")
             : "Registration failed.";
 
-        throw new Error(errorMessage || "Registration failed.");
+        throw new Error(
+          errorMessage || "Registration failed. Please try again."
+        );
       }
 
       // Registration automatically authenticates the new user.
       window.location.assign("/dashboard");
     } catch (err) {
+      console.error("Registration error:", err);
+
       setError(
-        err instanceof Error ? err.message : "Registration failed."
+        err instanceof Error
+          ? err.message
+          : "Unable to connect to Planora. Please try again."
       );
+
       setLoading(false);
     }
   }
@@ -158,7 +110,7 @@ export default function Home() {
   const inputClassName =
     "w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all duration-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100";
 
-  // Don't show registration until session checking is complete.
+  // Display the session check while it is running.
   if (checkingSession) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-100">
