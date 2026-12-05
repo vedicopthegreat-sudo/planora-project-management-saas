@@ -1,8 +1,12 @@
+
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+
+  // Prevent Next.js from stripping trailing slashes from Django API URLs.
+  skipTrailingSlashRedirect: true,
 
   async rewrites() {
     return [
