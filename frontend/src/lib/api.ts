@@ -1,17 +1,17 @@
 
-const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-).replace(/\/+$/, "");
+const API_URL = "";
 
 async function getCsrfToken(): Promise<string> {
-  const response = await fetch(`${API_URL}/api/auth/csrf/`, {
+  const response = await fetch("/api/auth/csrf/", {
     method: "GET",
     credentials: "include",
     cache: "no-store",
   });
 
   if (!response.ok) {
-    throw new Error("Unable to initialize security.");
+    throw new Error(
+      `Unable to initialize security. HTTP ${response.status}`
+    );
   }
 
   const data: { csrfToken?: string } = await response.json();
@@ -28,7 +28,7 @@ async function refreshAccessToken(): Promise<boolean> {
     const csrfToken = await getCsrfToken();
 
     const response = await fetch(
-      `${API_URL}/api/auth/token/refresh/`,
+      "/api/auth/token/refresh/",
       {
         method: "POST",
         credentials: "include",
@@ -39,7 +39,8 @@ async function refreshAccessToken(): Promise<boolean> {
     );
 
     return response.ok;
-  } catch {
+  } catch (error) {
+    console.error("Token refresh failed:", error);
     return false;
   }
 }
@@ -62,7 +63,6 @@ export async function apiFetch(
   options: RequestInit = {}
 ): Promise<Response> {
   const method = (options.method || "GET").toUpperCase();
-
   const headers = new Headers(options.headers);
 
   if (!isSafeMethod(method)) {
