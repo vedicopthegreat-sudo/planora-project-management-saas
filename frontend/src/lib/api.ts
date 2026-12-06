@@ -1,8 +1,13 @@
 
-const API_URL = "";
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NODE_ENV === "development"
+    ? "http://localhost:8000"
+    : "")
+).replace(/\/+$/, "");
 
 async function getCsrfToken(): Promise<string> {
-  const response = await fetch("/api/auth/csrf/", {
+  const response = await fetch(`${API_URL}/api/auth/csrf/`, {
     method: "GET",
     credentials: "include",
     cache: "no-store",
@@ -28,13 +33,14 @@ async function refreshAccessToken(): Promise<boolean> {
     const csrfToken = await getCsrfToken();
 
     const response = await fetch(
-      "/api/auth/token/refresh/",
+      `${API_URL}/api/auth/token/refresh/`,
       {
         method: "POST",
         credentials: "include",
         headers: {
           "X-CSRFToken": csrfToken,
         },
+        cache: "no-store",
       }
     );
 
@@ -79,10 +85,7 @@ export async function apiFetch(
 
   let response = await fetch(`${API_URL}${path}`, requestOptions);
 
-  if (
-    response.status === 401 &&
-    shouldRefreshToken(path)
-  ) {
+  if (response.status === 401 && shouldRefreshToken(path)) {
     const refreshed = await refreshAccessToken();
 
     if (refreshed) {

@@ -1,6 +1,7 @@
 
 from pathlib import Path
 
+from django.core import signing
 from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
@@ -16,6 +17,7 @@ from accounts.models import Membership
 from .event_service import record_project_event
 from .models import (
     Notification,
+    Project,
     ProjectActivity,
     Task,
     TaskAttachment,
@@ -28,6 +30,7 @@ from .serializers import (
     TaskCommentSerializer,
 )
 from .permissions import (
+    can_view_project,
     get_user_membership,
     is_owner_or_admin,
 )
@@ -176,10 +179,8 @@ class TaskCommentListCreateView(APIView):
 
         serializer.is_valid(raise_exception=True)
 
-        # The serializer identifies the author from request.user.
         comment = serializer.save()
 
-        # Identify all members mentioned in this comment.
         mentioned_ids = set(
             comment.mentions.values_list(
                 "membership_id",
@@ -189,7 +190,6 @@ class TaskCommentListCreateView(APIView):
 
         notifications = []
 
-        # Notify explicitly mentioned members.
         for mention in comment.mentions.select_related(
             "membership",
         ):
@@ -205,7 +205,6 @@ class TaskCommentListCreateView(APIView):
                 ),
             })
 
-        # Notify the task assignee unless they were already mentioned.
         if (
             task.assignee_id
             and task.assignee_id != membership.id
@@ -220,8 +219,6 @@ class TaskCommentListCreateView(APIView):
                 ),
             })
 
-        # Create activity, in-app notifications, email jobs,
-        # and WebSocket activity/notification events.
         record_project_event(
             project=task.project,
             task=task,
@@ -242,7 +239,6 @@ class TaskCommentListCreateView(APIView):
             },
         ).data
 
-        # Preserve the existing comment-created WebSocket event.
         schedule_project_event(
             task.project_id,
             {
@@ -398,11 +394,8 @@ class TaskAttachmentListCreateView(APIView):
 
         serializer.is_valid(raise_exception=True)
 
-        # The serializer identifies the uploader from request.user.
         attachment = serializer.save()
 
-        # Record the upload through the shared event service.
-        # Attachment uploads do not generate team-wide emails.
         record_project_event(
             project=task.project,
             task=task,
@@ -423,7 +416,6 @@ class TaskAttachmentListCreateView(APIView):
             },
         ).data
 
-        # Preserve the existing attachment-created WebSocket event.
         schedule_project_event(
             task.project_id,
             {
@@ -485,7 +477,6 @@ class TaskAttachmentDetailView(APIView):
 
         attachment.delete()
 
-        # Delete the stored file after the database transaction commits.
         if stored_file:
             transaction.on_commit(
                 lambda: stored_file.delete(save=False)
@@ -670,3 +661,52 @@ class NotificationMarkAllReadView(APIView):
             "detail": "Notifications marked as read.",
             "updated_count": updated_count,
         })
+
+
+# ============================================================
+# PROJECT WEBSOCKET AUTHENTICATION
+# ============================================================
+
+class ProjectWebSocketTicketView(APIView):
+    """
+    Issues a short-lived, project-specific WebSocket ticket.
+
+    The request is authenticated using the existing HttpOnly
+    JWT cookie through CookieJWTAuthentication.
+
+    The ticket is signed by Django and expires after 45 seconds.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, project_id):
+        project = get_object_or_404(
+            Project.objects.select_related("organization"),
+            pk=project_id,
+        )
+
+        if not can_view_project(request.user, project):
+            return Response(
+                {
+                    "detail": (
+                        "You do not have access to this project."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        ticket = signing.dumps(
+            {
+                "user_id": request.user.pk,
+                "project_id": project.pk,
+            },
+            salt="planora.project.websocket",
+        )
+
+        return Response(
+            {
+                "ticket": ticket,
+                "expires_in": 45,
+            },
+            status=status.HTTP_200_OK,
+        )

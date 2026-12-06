@@ -21,6 +21,7 @@ from .collaboration_views import (
     NotificationListView,
     NotificationDetailView,
     NotificationMarkAllReadView,
+    ProjectWebSocketTicketView,
 )
 
 
@@ -55,6 +56,13 @@ urlpatterns = [
         "<int:project_id>/members/",
         ProjectMemberListView.as_view(),
         name="project-members",
+    ),
+
+    # Short-lived authentication ticket for project WebSockets.
+    path(
+        "<int:project_id>/websocket-ticket/",
+        ProjectWebSocketTicketView.as_view(),
+        name="project-websocket-ticket",
     ),
 
     path(

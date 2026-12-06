@@ -1,8 +1,11 @@
+
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
+
+import { apiFetch } from "@/lib/api";
 
 import {
   apiJson,
@@ -178,89 +181,152 @@ function ProjectWorkspacePageContent() {
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let shouldReconnect = true;
 
-    const apiUrl = (
-      process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-    ).replace(/\/+$/, "");
+    // In production, WebSocket connections go directly to Render.
+    // In development, they connect to the local Django server.
+    const apiUrl =
+      process.env.NEXT_PUBLIC_API_URL ||
+      (process.env.NODE_ENV === "development"
+        ? "http://localhost:8000"
+        : "https://planora-backend-ge00.onrender.com");
 
-    const websocketUrl = apiUrl.replace(/^http/, "ws");
+    const websocketUrl = apiUrl
+      .replace(/^http/, "ws")
+      .replace(/\/+$/, "");
 
-    const connectWebSocket = () => {
+    const scheduleReconnect = () => {
+      if (!shouldReconnect || reconnectTimer) {
+        return;
+      }
+
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connectWebSocket();
+      }, 3000);
+    };
+
+    const connectWebSocket = async () => {
       if (!shouldReconnect) {
         return;
       }
 
       setRealtimeStatus("connecting");
 
-      socket = new WebSocket(
-        `${websocketUrl}/ws/projects/${projectId}/`
-      );
-
-      socket.onopen = () => {
-        setRealtimeStatus("connected");
-        console.info("Planora project WebSocket connected.");
-      };
-
-      socket.onmessage = (event) => {
-        try {
-          const data = JSON.parse(
-            event.data
-          ) as ProjectRealtimeEvent;
-
-          if (data.type === "pong") {
-            return;
+      try {
+        // Request the short-lived ticket through the authenticated API.
+        const ticketResponse = await apiFetch(
+          `/api/projects/${projectId}/websocket-ticket/`,
+          {
+            method: "POST",
+            cache: "no-store",
           }
+        );
 
-          if (
-            data.project_id !== undefined &&
-            String(data.project_id) !== projectId
-          ) {
-            return;
-          }
+        if (!ticketResponse.ok) {
+          const responseText = await ticketResponse.text();
 
-          // Refresh the activity feed and in-app notifications.
-          if (
-            data.type === "activity.created" ||
-            data.type === "notification.created"
-          ) {
-            setCollaborationRefreshKey((current) => current + 1);
-          }
-
-          // Refresh task data when a task changes.
-          const taskEvents = [
-            "task.created",
-            "task.updated",
-            "task.status_changed",
-            "task.assigned",
-            "task.deleted",
-          ];
-
-          if (taskEvents.includes(data.type)) {
-            void refreshTasks();
-          }
-        } catch (err) {
-          console.error(
-            "Unable to process project WebSocket event:",
-            err
+          throw new Error(
+            `Unable to obtain WebSocket ticket (HTTP ${ticketResponse.status}). ${responseText}`
           );
         }
-      };
 
-      socket.onerror = () => {
-        setRealtimeStatus("disconnected");
-      };
+        const ticketData: {
+          ticket?: string;
+          expires_in?: number;
+        } = await ticketResponse.json();
 
-      socket.onclose = () => {
-        setRealtimeStatus("disconnected");
-
-        if (shouldReconnect) {
-          reconnectTimer = setTimeout(() => {
-            connectWebSocket();
-          }, 3000);
+        if (!ticketData.ticket) {
+          throw new Error(
+            "The server did not return a WebSocket authentication ticket."
+          );
         }
-      };
+
+        // The component may have unmounted while the ticket was requested.
+        if (!shouldReconnect) {
+          return;
+        }
+
+        const ticketQuery = new URLSearchParams({
+          ticket: ticketData.ticket,
+        });
+
+        socket = new WebSocket(
+          `${websocketUrl}/ws/projects/${projectId}/?${ticketQuery.toString()}`
+        );
+
+        socket.onopen = () => {
+          setRealtimeStatus("connected");
+          console.info("Planora project WebSocket connected.");
+        };
+
+        socket.onmessage = (event) => {
+          try {
+            const data = JSON.parse(
+              event.data
+            ) as ProjectRealtimeEvent;
+
+            if (data.type === "pong") {
+              return;
+            }
+
+            if (
+              data.project_id !== undefined &&
+              String(data.project_id) !== projectId
+            ) {
+              return;
+            }
+
+            // Refresh the activity feed and in-app notifications.
+            if (
+              data.type === "activity.created" ||
+              data.type === "notification.created"
+            ) {
+              setCollaborationRefreshKey((current) => current + 1);
+            }
+
+            // Refresh task data when a task changes.
+            const taskEvents = [
+              "task.created",
+              "task.updated",
+              "task.status_changed",
+              "task.assigned",
+              "task.deleted",
+            ];
+
+            if (taskEvents.includes(data.type)) {
+              void refreshTasks();
+            }
+          } catch (err) {
+            console.error(
+              "Unable to process project WebSocket event:",
+              err
+            );
+          }
+        };
+
+        socket.onerror = () => {
+          setRealtimeStatus("disconnected");
+        };
+
+        socket.onclose = () => {
+          setRealtimeStatus("disconnected");
+          scheduleReconnect();
+        };
+      } catch (err) {
+        if (!shouldReconnect) {
+          return;
+        }
+
+        console.error(
+          "Unable to establish Planora project WebSocket:",
+          err
+        );
+
+        setRealtimeStatus("disconnected");
+        scheduleReconnect();
+      }
     };
 
-    connectWebSocket();
+    void connectWebSocket();
 
     return () => {
       shouldReconnect = false;
