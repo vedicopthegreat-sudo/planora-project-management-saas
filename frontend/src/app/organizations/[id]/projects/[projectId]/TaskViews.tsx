@@ -62,7 +62,7 @@ function TaskCard({
     <button
       type="button"
       onClick={() => onOpenTask(task.id)}
-      className="w-full rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+      className="w-full rounded-xl border border-slate-200 bg-white p-4 text-left text-slate-900 shadow-sm transition hover:border-indigo-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="min-w-0 break-words font-semibold text-slate-900">
@@ -300,10 +300,19 @@ export default function TaskViews({
     setCalendarDate(new Date());
   }
 
+  // FORM CONTROL STYLING
+  // Explicit text colors prevent white text in dark browser themes.
+
+  const formControlClass =
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 caret-indigo-600 placeholder:text-slate-400 [color-scheme:light] outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+
+  const selectOptionClass =
+    "bg-white text-slate-900";
+
   // RENDER
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
@@ -343,6 +352,8 @@ export default function TaskViews({
         </div>
       )}
 
+      {/* SEARCH AND STATUS FILTER */}
+
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <input
           type="search"
@@ -350,7 +361,7 @@ export default function TaskViews({
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search tasks by title, description or assignee..."
           aria-label="Search tasks"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          className={formControlClass}
         />
 
         <select
@@ -359,14 +370,17 @@ export default function TaskViews({
             setStatusFilter(event.target.value)
           }
           aria-label="Filter tasks by status"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          className={formControlClass}
         >
-          <option value="ALL">All statuses</option>
+          <option className={selectOptionClass} value="ALL">
+            All statuses
+          </option>
 
           {TASK_STATUSES.map((status) => (
             <option
               key={status.value}
               value={status.value}
+              className={selectOptionClass}
             >
               {status.label}
             </option>
@@ -498,12 +512,13 @@ export default function TaskViews({
                           )
                         }
                         aria-label={`Change status of ${task.title}`}
-                        className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-indigo-500 disabled:opacity-50"
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-900 [color-scheme:light] outline-none focus:border-indigo-500 disabled:opacity-50"
                       >
                         {TASK_STATUSES.map((status) => (
                           <option
                             key={status.value}
                             value={status.value}
+                            className={selectOptionClass}
                           >
                             {status.label}
                           </option>
