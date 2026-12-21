@@ -110,13 +110,96 @@ export default function Home() {
   const inputClassName =
     "w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all duration-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100";
 
-  // Display the session check while it is running.
+  // Explain Render's free-tier cold-start behavior during session verification.
   if (checkingSession) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-100">
-        <p className="text-sm font-medium text-slate-500">
-          Checking your Planora session...
-        </p>
+      <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
+        <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/60 sm:p-10">
+          <div className="mb-6 flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.8}
+                stroke="currentColor"
+                className="h-6 w-6 text-indigo-600"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 15a4 4 0 0 0 4 4h10a4 4 0 0 0 1-7.874A6 6 0 0 0 6.26 9.16 4 4 0 0 0 3 15Z"
+                />
+              </svg>
+            </div>
+
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">
+                Waking up the backend server...
+              </h1>
+              <p className="mt-1 text-xs font-medium text-slate-400">
+                Planora by Oxiva Studio
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4 text-sm leading-7 text-slate-600">
+            <p>
+              Planora's backend is hosted on{" "}
+              <strong className="font-semibold text-slate-900">
+                Render's free-tier infrastructure
+              </strong>
+              , which automatically spins down services after periods of inactivity.
+            </p>
+
+            <p>
+              When you access Planora after such a period, Render needs
+              to restart the backend instance before it can handle
+              incoming API requests.
+            </p>
+
+            <p>
+              This infrastructure-level cold start can significantly
+              increase initial response times.{" "}
+              <strong className="font-semibold text-slate-900">
+                The delay is a consequence of Render's free-tier hosting
+                limitations, rather than the application's frontend
+                loading process.
+              </strong>
+            </p>
+
+            <p>
+              Thank you for your patience while the backend server starts.
+            </p>
+          </div>
+
+          <div className="mt-7 flex items-center gap-3 rounded-xl bg-slate-50 p-4">
+            <svg
+              className="h-5 w-5 shrink-0 animate-spin text-indigo-600"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"
+              />
+            </svg>
+
+            <p className="text-xs font-medium text-slate-500">
+              Waiting for Render backend to become available...
+            </p>
+          </div>
+        </div>
       </main>
     );
   }
