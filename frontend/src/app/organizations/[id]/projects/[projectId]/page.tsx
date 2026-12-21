@@ -494,35 +494,70 @@ function ProjectWorkspacePageContent() {
   // Used by Kanban and List views.
   // ============================================================
 
-  async function handleTaskStatusChange(
-    taskId: number,
-    status: TaskStatus
-  ) {
-    setError("");
-    setSuccess("");
+ 
+async function handleTaskStatusChange(
+  taskId: number,
+  status: TaskStatus
+) {
+  setError("");
+  setSuccess("");
 
-    try {
-      await apiJson<Task>(
-        `/api/projects/tasks/${taskId}/`,
-        jsonOptions("PATCH", { status })
-      );
+  const previousTask = tasks.find(
+    (task) => task.id === taskId
+  );
 
-      await refreshTasks();
-
-      setSuccess("Task status updated successfully.");
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Unable to update task status.";
-
-      setError(message);
-
-      throw err instanceof Error
-        ? err
-        : new Error(message);
-    }
+  if (!previousTask || previousTask.status === status) {
+    return;
   }
+
+  // Immediately update the task on the frontend.
+  setTasks((currentTasks) =>
+    currentTasks.map((task) =>
+      task.id === taskId
+        ? { ...task, status }
+        : task
+    )
+  );
+
+  try {
+    // Save the updated status on the backend.
+    const updatedTask = await apiJson<Task>(
+      `/api/projects/tasks/${taskId}/`,
+      jsonOptions("PATCH", { status })
+    );
+
+    // Synchronize this task with the server response.
+    setTasks((currentTasks) =>
+      currentTasks.map((task) =>
+        task.id === taskId
+          ? updatedTask
+          : task
+      )
+    );
+
+    setSuccess("Task status updated successfully.");
+  } catch (err) {
+    // Restore the previous status if saving fails.
+    setTasks((currentTasks) =>
+      currentTasks.map((task) =>
+        task.id === taskId
+          ? { ...task, status: previousTask.status }
+          : task
+      )
+    );
+
+    const message =
+      err instanceof Error
+        ? err.message
+        : "Unable to update task status.";
+
+    setError(message);
+
+    throw err instanceof Error
+      ? err
+      : new Error(message);
+  }
+}
 
   // ============================================================
   // TASK DELETION
